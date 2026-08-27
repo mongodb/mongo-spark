@@ -18,8 +18,12 @@
 package com.mongodb.spark.sql.connector;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mongodb.spark.sql.connector.config.MongoConfig;
+import java.util.HashMap;
+import java.util.Map;
 import org.apache.spark.sql.connector.catalog.Table;
 import org.apache.spark.sql.connector.expressions.Transform;
 import org.apache.spark.sql.types.StructType;
@@ -47,6 +51,39 @@ public class MongoTableProviderTest {
         tableProvider.getTable(new StructType(), partitioning, CaseInsensitiveStringMap.empty());
     assertEquals("MongoTable()", table.name());
     assertEquals(partitioning, table.partitioning());
-    assertEquals(CaseInsensitiveStringMap.empty(), table.properties());
+    assertTrue(table.properties().isEmpty());
+  }
+
+  @Test
+  void testPropertiesDoesNotExposeConnectionStringCredentials() {
+    String secret = "superSecretPassword";
+    Map<String, String> options = new HashMap<>();
+    options.put(
+        MongoConfig.PREFIX + MongoConfig.CONNECTION_STRING_CONFIG,
+        "mongodb://user:" + secret + "@localhost:27017/");
+    options.put(
+        MongoConfig.READ_PREFIX + MongoConfig.CONNECTION_STRING_CONFIG,
+        "mongodb://readUser:" + secret + "@localhost:27017/");
+    options.put(
+        MongoConfig.WRITE_PREFIX + MongoConfig.CONNECTION_STRING_CONFIG,
+        "mongodb://writeUser:" + secret + "@localhost:27017/");
+    options.put(MongoConfig.PREFIX + MongoConfig.DATABASE_NAME_CONFIG, "db");
+    options.put(MongoConfig.PREFIX + MongoConfig.COLLECTION_NAME_CONFIG, "coll");
+
+    MongoTable mongoTable = new MongoTable(MongoConfig.readConfig(options));
+    Map<String, String> properties = mongoTable.properties();
+
+    assertFalse(
+        properties.toString().contains(secret),
+        "table properties must not contain credentials: " + properties);
+    assertEquals(
+        "<hidden>", properties.get(MongoConfig.PREFIX + MongoConfig.CONNECTION_STRING_CONFIG));
+    assertEquals(
+        "<hidden>", properties.get(MongoConfig.READ_PREFIX + MongoConfig.CONNECTION_STRING_CONFIG));
+    assertEquals(
+        "<hidden>",
+        properties.get(MongoConfig.WRITE_PREFIX + MongoConfig.CONNECTION_STRING_CONFIG));
+    assertEquals("db", properties.get(MongoConfig.PREFIX + MongoConfig.DATABASE_NAME_CONFIG));
+    assertEquals("coll", properties.get(MongoConfig.PREFIX + MongoConfig.COLLECTION_NAME_CONFIG));
   }
 }
