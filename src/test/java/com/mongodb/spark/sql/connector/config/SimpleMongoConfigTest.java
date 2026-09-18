@@ -20,6 +20,7 @@ import static com.mongodb.spark.sql.connector.config.MongoConfig.CONNECTION_STRI
 import static com.mongodb.spark.sql.connector.config.MongoConfig.DATABASE_NAME_CONFIG;
 import static com.mongodb.spark.sql.connector.config.MongoConfig.PREFIX;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.HashMap;
@@ -48,5 +49,20 @@ class SimpleMongoConfigTest {
     MongoConfig config2 = MongoConfig.createConfig(CONFIG_MAP);
 
     assertEquals(config1, config2);
+  }
+
+  @Test
+  void toStringHidesConnectionStringRegardlessOfKeyCase() {
+    String secret = "superSecretPassword";
+    Map<String, String> options = new HashMap<>();
+    // The properties supplied to MongoTableProvider.getTable are case preserving, so the
+    // connection string key may use any casing.
+    options.put("spark.mongodb.Connection.URI", "mongodb://user:" + secret + "@localhost:27017/");
+
+    String configString = MongoConfig.createConfig(options).toString();
+
+    assertFalse(
+        configString.contains(secret),
+        "the connection string must not be exposed: " + configString);
   }
 }
