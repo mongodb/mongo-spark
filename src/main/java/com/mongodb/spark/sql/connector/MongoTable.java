@@ -31,8 +31,10 @@ import com.mongodb.spark.sql.connector.config.WriteConfig;
 import com.mongodb.spark.sql.connector.read.MongoScanBuilder;
 import com.mongodb.spark.sql.connector.write.MongoWriteBuilder;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -147,9 +149,20 @@ final class MongoTable implements Table, SupportsWrite, SupportsRead, SupportsDe
     return partitioning;
   }
 
+  /**
+   * Returns the string map of table properties.
+   *
+   * <p>Values containing credentials, such as the connection string, are redacted as Spark exposes
+   * these properties via {@code SHOW TBLPROPERTIES} and {@code DESCRIBE TABLE EXTENDED}.
+   */
   @Override
   public Map<String, String> properties() {
-    return mongoConfig.getOriginals();
+    Map<String, String> properties = new HashMap<>(mongoConfig.getOriginals());
+    properties.replaceAll(
+        (key, value) -> key.toLowerCase(Locale.ROOT).contains(MongoConfig.CONNECTION_STRING_CONFIG)
+            ? "<hidden>"
+            : value);
+    return properties;
   }
 
   /** Returns the set of capabilities for this table. */
