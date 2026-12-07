@@ -209,12 +209,13 @@ public final class ShardedPartitioner implements Partitioner {
               shardMap.get(chunkDocument.getString("shard", new BsonString("")).getValue()));
         })
         .filter(Objects::nonNull)
-        .collect(Collectors.collectingAndThen(Collectors.toCollection(ArrayList::new), collected -> {
-          if (shuffle) {
-            Collections.shuffle(collected, shuffleRandom);
-          }
-          return collected;
-        }));
+        .collect(
+            Collectors.collectingAndThen(Collectors.toCollection(ArrayList::new), collected -> {
+              if (shuffle) {
+                Collections.shuffle(collected, shuffleRandom);
+              }
+              return collected;
+            }));
   }
 
   @NotNull
