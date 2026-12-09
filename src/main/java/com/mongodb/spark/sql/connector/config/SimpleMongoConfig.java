@@ -18,6 +18,7 @@
 package com.mongodb.spark.sql.connector.config;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -61,7 +62,7 @@ class SimpleMongoConfig implements MongoConfig {
     String cleanedOptions = options.entrySet().stream()
         .map(e -> {
           String value = e.getValue();
-          if (e.getKey().contains(CONNECTION_STRING_CONFIG)) {
+          if (e.getKey().toLowerCase(Locale.ROOT).contains(CONNECTION_STRING_CONFIG)) {
             value = "<hidden>";
           }
           return e.getKey() + "=" + value;
