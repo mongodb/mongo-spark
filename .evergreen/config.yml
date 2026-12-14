@@ -191,8 +191,14 @@ functions:
         file: ./src/build/test-results/*/*.xml
 
   "bootstrap mongo-orchestration":
+    # Assuming the role and passing the AWS credentials is required for
+    # `run-orchestration.sh` to download the "latest" version from the private S3 bucket (DRIVERS-3628).
+    - command: ec2.assume_role
+      params:
+        role_arn: ${aws_test_secrets_role}
     - command: shell.exec
       params:
+        include_expansions_in_env: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
         script: |
           ${PREPARE_SHELL}
           MONGODB_VERSION=${VERSION} TOPOLOGY=${TOPOLOGY} AUTH=auth SSL=${SSL} sh ${DRIVERS_TOOLS}/.evergreen/run-orchestration.sh
