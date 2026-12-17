@@ -191,8 +191,14 @@ functions:
         file: ./src/build/test-results/*/*.xml
 
   "bootstrap mongo-orchestration":
+    # Assuming the role and passing the AWS credentials is required for
+    # `run-orchestration.sh` to download the "latest" version from the private S3 bucket (DRIVERS-3628).
+    - command: ec2.assume_role
+      params:
+        role_arn: ${aws_test_secrets_role}
     - command: shell.exec
       params:
+        include_expansions_in_env: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
         script: |
           ${PREPARE_SHELL}
           MONGODB_VERSION=${VERSION} TOPOLOGY=${TOPOLOGY} AUTH=auth SSL=${SSL} sh ${DRIVERS_TOOLS}/.evergreen/run-orchestration.sh
@@ -334,7 +340,6 @@ tasks:
       - func: "run unit tests"
 
   - name: "integration-test-task"
-    <<: *run-on
     commands:
       - func: "bootstrap mongo-orchestration"
       - func: "run integration tests"
@@ -342,7 +347,6 @@ tasks:
       - func: "upload test results"
 
   - name: "sharded-integration-test-task"
-    <<: *run-on
     commands:
       - func: "bootstrap mongo-orchestration"
       - func: "run sharded integration tests"
@@ -386,6 +390,19 @@ axes:
         variables:
           VERSION: "latest"
 
+  # No single Ubuntu release has server builds for every version we test: 4.4 stops at ubuntu2004,
+  # while "latest" (master nightly) starts at ubuntu2204. mongodl infers the download target from the
+  # host distro and does not fall back to an older target, so the host must match the server release.
+  - id: "os"
+    display_name: "OS"
+    values:
+      - id: "ubuntu2004"
+        display_name: "Ubuntu 20.04"
+        run_on: "ubuntu2004-small"
+      - id: "ubuntu2204"
+        display_name: "Ubuntu 22.04"
+        run_on: "ubuntu2204-small"
+
   - id: "topology"
     display_name: "Topology"
     values:
@@ -425,14 +442,29 @@ buildvariants:
       - name: "unit-test-task"
 
   - matrix_name: "integration-tests-2-13"
-    matrix_spec: { version: ["4.4", "8.0", "latest"], topology: "replicaset" }
+    matrix_spec: { version: ["8.0", "latest"], topology: "replicaset", os: "ubuntu2204" }
+    display_name: "Integration tests: ${version} ${topology}"
+    tags: ["integration-test"]
+    tasks:
+      - name: "integration-test-task"
+
+  # 4.4 has no ubuntu2204 server build, so it stays on ubuntu2004.
+  - matrix_name: "integration-tests-2-13-ubuntu2004"
+    matrix_spec: { version: ["4.4"], topology: "replicaset", os: "ubuntu2004" }
     display_name: "Integration tests: ${version} ${topology}"
     tags: ["integration-test"]
     tasks:
       - name: "integration-test-task"
 
   - matrix_name: "integration-tests-2-13-sharded"
-    matrix_spec: { version: ["4.4", "8.0", "latest" ], spark: "*", topology: "sharded" }
+    matrix_spec: { version: ["8.0", "latest"], spark: "*", topology: "sharded", os: "ubuntu2204" }
+    display_name: "Integration tests: ${spark} ${version} ${topology}"
+    tags: [ "sharded-integration-test" ]
+    tasks:
+      - name: "sharded-integration-test-task"
+
+  - matrix_name: "integration-tests-2-13-sharded-ubuntu2004"
+    matrix_spec: { version: ["4.4"], spark: "*", topology: "sharded", os: "ubuntu2004" }
     display_name: "Integration tests: ${spark} ${version} ${topology}"
     tags: [ "sharded-integration-test" ]
     tasks:
